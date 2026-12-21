@@ -61,14 +61,33 @@
   .card { position:absolute; left:50%; top:50%; height:94%; aspect-ratio:4/5; max-width:94%;
           padding:10px 10px 40px; background:#fff7fa; border-radius:8px;
           box-shadow:0 18px 44px rgba(20,0,20,.55),0 0 40px rgba(255,120,175,.45);
-          opacity:0; transform:translate(-50%,-44%) scale(.82) rotate(calc(var(--tilt) * 2.5));
-          transition:opacity 1.2s ease, transform 1.4s cubic-bezier(.2,.8,.2,1); }
+          opacity:0;
+          transform:translate(calc(-50% + var(--ex,0px)),calc(-50% + 34px)) scale(.8) rotate(calc(var(--tilt) * 2.5));
+          transition:opacity 1.2s ease, transform 1.5s cubic-bezier(.2,.9,.25,1.1); }
   .card.show { opacity:1; transform:translate(-50%,-50%) scale(1) rotate(var(--tilt)); }
-  .card.gone { opacity:0; transform:translate(-50%,-58%) scale(1.06) rotate(calc(var(--tilt) * -2.5));
+  .card.gone { opacity:0; transform:translate(calc(-50% - var(--ex,0px)),calc(-50% - 44px)) scale(1.06) rotate(calc(var(--tilt) * -2.5));
                transition:opacity 1s ease, transform 1.2s ease; }
   .card::after { content:'♥'; position:absolute; bottom:8px; left:0; right:0; text-align:center;
-                 color:#ff6b9d; font-size:20px; }
-  .card .ph { width:100%; height:100%; overflow:hidden; border-radius:4px; }
+                 color:#ff6b9d; font-size:20px; animation:beat 1.8s ease-in-out infinite; }
+  .card::before { content:''; position:absolute; top:-13px; left:50%; width:86px; height:26px; z-index:3;
+                  transform:translateX(-50%) rotate(-3deg); background:rgba(255,178,206,.7);
+                  box-shadow:0 1px 4px rgba(0,0,0,.25); }
+  .card .ph { position:relative; width:100%; height:100%; overflow:hidden; border-radius:4px;
+              animation:floaty 5s ease-in-out infinite alternate; }
+  .card .ph::before { content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+                      background:linear-gradient(160deg,rgba(255,150,190,.2),transparent 45%,rgba(120,20,80,.3)); }
+  .card .ph::after { content:''; position:absolute; top:0; bottom:0; left:-60%; width:45%; z-index:2; pointer-events:none;
+                     background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);
+                     transform:skewX(-15deg); animation:sweep 1.7s ease .9s 1 forwards; }
+  @keyframes sweep { to { left:130%; } }
+  @keyframes floaty { from{transform:translateY(-3px);} to{transform:translateY(4px);} }
+  .bh { position:absolute; left:50%; top:50%; z-index:4; pointer-events:none; color:#ff7aa8;
+        text-shadow:0 0 10px rgba(255,120,175,.9); animation:burst 1.7s ease-out forwards; }
+  @keyframes burst {
+    0%   { transform:translate(-50%,-50%) scale(.3); opacity:0; }
+    15%  { opacity:1; }
+    100% { transform:translate(calc(-50% + var(--bx)),calc(-50% + var(--by))) scale(1.15); opacity:0; }
+  }
   .card img { width:100%; height:100%; object-fit:cover; object-position:50% 28%; display:block;
               animation:kb 9s ease-out forwards; }
   @keyframes kb { from{transform:scale(1.14);} to{transform:scale(1);} }
@@ -174,13 +193,17 @@ const EMOJI_MAP = [
   [/khwab|sapna|dream/i,'✨'],[/zindagi|life|jaan/i,'💫'],
   [/sukoon|chain|peace/i,'😌'],[/asar|magic|jadu/i,'🪄'],
 ];
-const DEFAULT_EMOJIS = ['✨','💕','🫶','🥹','😌','💫','🤍','🌸'];
+const DEFAULT_EMOJIS = ['✨','💕','🫶','🥹','😌','💫','🤍','🌸','💖','🌹','😍','🦋'];
 const HAS_EMOJI = /\p{Extended_Pictographic}/u;
 function withEmoji(text, i) {
-  if (HAS_EMOJI.test(text)) return text;
+  if (HAS_EMOJI.test(text)) return text;               // your own emoji in the .lrc are kept
+  const target = 2 + (i % 2);                          // 2 or 3 emojis per line
   const f = [];
-  for (const [re, em] of EMOJI_MAP) { if (re.test(text) && !f.includes(em)) f.push(em); if (f.length === 2) break; }
-  if (!f.length) f.push(DEFAULT_EMOJIS[i % DEFAULT_EMOJIS.length]);
+  for (const [re, em] of EMOJI_MAP) { if (re.test(text) && !f.includes(em)) f.push(em); if (f.length === target) break; }
+  for (let k = 0; f.length < target && k < DEFAULT_EMOJIS.length; k++) {
+    const em = DEFAULT_EMOJIS[(i + k) % DEFAULT_EMOJIS.length];
+    if (!f.includes(em)) f.push(em);
+  }
   return text + ' ' + f.join('');
 }
 
@@ -248,6 +271,7 @@ function showPic(k) {
   const card = document.createElement('div');
   card.className = 'card';
   card.style.setProperty('--tilt', (Math.random() * 8 - 4).toFixed(1) + 'deg');
+  card.style.setProperty('--ex', ((k % 2 ? 1 : -1) * (30 + Math.random() * 40)).toFixed(0) + 'px');
   const wrap = document.createElement('div'); wrap.className = 'ph';
   const im = document.createElement('img'); im.src = src; im.alt = '';
   wrap.appendChild(im); card.appendChild(wrap); frame.appendChild(card);
@@ -255,6 +279,15 @@ function showPic(k) {
   bd.style.backgroundImage = `url("${src}")`; $('backdrop').appendChild(bd);
   void card.offsetWidth;
   card.classList.add('show'); bd.classList.add('show');
+  for (let b = 0; b < 10; b++) {                       // little heart burst around the new picture
+    const h = document.createElement('span'); h.className = 'bh';
+    h.textContent = ['♥','♡','✦','❀'][b % 4];
+    const a = Math.random() * Math.PI * 2, r = 100 + Math.random() * 110;
+    h.style.fontSize = (12 + Math.random() * 16) + 'px';
+    h.style.setProperty('--bx', Math.cos(a) * r + 'px'); h.style.setProperty('--by', Math.sin(a) * r + 'px');
+    h.addEventListener('animationend', () => h.remove());
+    frame.appendChild(h);
+  }
   if (curPic) { const o = curPic; o.classList.remove('show'); o.classList.add('gone'); setTimeout(() => o.remove(), 1500); }
   if (curBd) { const o = curBd; o.classList.remove('show'); setTimeout(() => o.remove(), 1800); }
   curPic = card; curBd = bd;
