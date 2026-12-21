@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>For You</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#1a0b1f; color:#fff;
+              font-family:'Playfair Display',Georgia,serif; }
+
+  #bg { position:fixed; inset:0;
+        background:
+          radial-gradient(ellipse at 15% 8%, #8a2f66 0%, transparent 55%),
+          radial-gradient(ellipse at 90% 92%, #c4476a 0%, transparent 55%),
+          linear-gradient(160deg,#2a0f33,#4a1537 50%,#1d0a2a);
+        animation:hue 22s ease-in-out infinite alternate; }
+  @keyframes hue { from{filter:hue-rotate(-14deg) brightness(1);} to{filter:hue-rotate(14deg) brightness(1.12);} }
+
+  .bokeh { position:fixed; border-radius:50%; background:rgba(255,170,200,.16); filter:blur(14px);
+           animation:bk 9s ease-in-out infinite alternate; pointer-events:none; }
+  @keyframes bk { from{transform:translateY(0) scale(1);opacity:.5;} to{transform:translateY(-40px) scale(1.25);opacity:1;} }
+
+  #fx { position:fixed; inset:0; pointer-events:none; z-index:5; overflow:hidden; }
+  .fl { position:absolute; bottom:-40px; animation:rise linear forwards; will-change:transform,opacity; }
+  @keyframes rise {
+    0%   { transform:translate(0,0) scale(.6) rotate(0); opacity:0; }
+    10%  { opacity:.85; }
+    100% { transform:translate(var(--dx),-115vh) scale(1.1) rotate(var(--rot)); opacity:0; }
+  }
+
+  /* ---------- player ---------- */
+  #app { position:relative; z-index:2; height:100%; max-width:520px; margin:0 auto; visibility:hidden;
+         padding:max(18px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+         display:flex; flex-direction:column; align-items:center; }
+  body.started #app { visibility:visible; }
+
+  #lyric { width:100%; height:27vh; min-height:140px; display:flex; flex-wrap:wrap; align-content:center;
+           justify-content:center; text-align:center; font-family:'Dancing Script','Brush Script MT',cursive;
+           font-size:clamp(30px,8.6vw,48px); line-height:1.25;
+           text-shadow:0 0 18px rgba(255,110,170,.85),0 2px 6px rgba(0,0,0,.35); }
+  .word { display:inline-block; margin:0 .17em; opacity:0; transform:translateY(16px) scale(.9);
+          filter:blur(7px); transition:opacity .8s ease, transform .8s ease, filter .8s ease; }
+  .word.on { opacity:1; transform:none; filter:none; }
+  #lyric.out .word.on { opacity:0; transform:translateY(-14px) scale(1.05); filter:blur(8px);
+                        transition:opacity .45s ease, transform .45s ease, filter .45s ease; }
+
+  #frame { position:relative; flex:1; width:100%; border-radius:24px; overflow:hidden; margin-bottom:6px;
+           background:linear-gradient(145deg,#5a1f4a,#8a2f66);
+           box-shadow:0 0 0 2px rgba(255,255,255,.18),0 0 38px rgba(255,105,160,.5); }
+  #frame::after { content:''; position:absolute; inset:0; pointer-events:none;
+                  background:linear-gradient(to top,rgba(50,0,35,.38),transparent 40%,rgba(50,0,35,.2)); }
+  .pic { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0;
+         transition:opacity 1.3s ease; animation:kb 9s ease-out forwards; }
+  .pic.show { opacity:1; }
+  @keyframes kb { from{transform:scale(1.14);} to{transform:scale(1);} }
+  #ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+        font-size:80px; color:rgba(255,255,255,.35); animation:beat 1.6s ease-in-out infinite; }
+  @keyframes beat { 0%,100%{transform:scale(1);} 50%{transform:scale(1.18);} }
+
+  /* ---------- intro steps ---------- */
+  #intro { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+           padding:24px; text-align:center; background:rgba(26,11,31,.2); }
+  #intro.dim { background:rgba(26,11,31,.6); backdrop-filter:blur(5px); }
+  .step { display:none; flex-direction:column; align-items:center; gap:16px; max-width:420px; width:100%;
+          animation:stepIn 1s ease both; }
+  .step.active { display:flex; }
+  @keyframes stepIn { from{opacity:0;transform:translateY(24px) scale(.96);} to{opacity:1;transform:none;} }
+
+  .heart { font-size:64px; color:#ff6b9d; text-shadow:0 0 30px rgba(255,107,157,.9);
+           animation:beat 1.5s ease-in-out infinite; line-height:1; }
+  .big { font-family:'Dancing Script',cursive; font-size:clamp(46px,14vw,70px); line-height:1.1;
+         text-shadow:0 0 24px rgba(255,110,170,.9); }
+  .big.sm { font-size:clamp(36px,11vw,50px); }
+  .step p { margin:0; font-style:italic; font-size:16px; line-height:1.6; color:#f8d3e2; }
+
+  .btn { font-family:'Dancing Script',cursive; font-size:28px; color:#fff; border:0; cursor:pointer;
+         padding:10px 40px; border-radius:40px; display:inline-block;
+         background:linear-gradient(135deg,#ff6b9d,#c4476a); box-shadow:0 0 26px rgba(255,107,157,.65);
+         animation:pulse 2s ease-in-out infinite; }
+  .btn.alt { background:rgba(255,255,255,.12); box-shadow:0 0 0 1.5px rgba(255,200,220,.6); animation:none; font-size:24px; }
+  @keyframes pulse { 50%{ transform:scale(1.06); } }
+
+  #thumbs { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  #thumbs img { width:46px; height:46px; object-fit:cover; border-radius:10px; box-shadow:0 0 0 1.5px rgba(255,255,255,.35); }
+  #thumbs span { align-self:center; font-size:13px; color:#f8d3e2; }
+  #manual { display:none; font-size:14px; color:#f8d3e2; font-style:normal; }
+  #manual label { display:block; margin:8px 0; }
+  #play { display:none; }
+  audio { display:none; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="fx"></div>
+
+<div id="app">
+  <div id="lyric"></div>
+  <div id="frame"><div id="ph">♥</div></div>
+</div>
+
+<div id="intro">
+  <div class="step active" id="s1">
+    <div class="heart">♥</div>
+    <div class="big">Made for You</div>
+    <p>A little song, a few lines of love<br>and the pictures that mean the most.</p>
+    <button class="btn" id="begin">Begin ♥</button>
+  </div>
+
+  <div class="step" id="s2">
+    <div class="big sm">Add your pictures</div>
+    <p id="imgInfo">Choose the pictures you want to see with the song.<br>Any number, any format.</p>
+    <label class="btn alt" for="imgs">Choose pictures</label>
+    <input type="file" id="imgs" accept="image/*" multiple hidden>
+    <div id="thumbs"></div>
+    <div id="manual">
+      <p>Song and lyrics were not found in the project. Please choose them:</p>
+      <label>Song (mp3): <input type="file" id="mp3" accept="audio/*"></label>
+      <label>Lyrics (.lrc): <input type="file" id="lrc" accept=".lrc,.txt"></label>
+    </div>
+    <button class="btn" id="next">Next ♥</button>
+  </div>
+
+  <div class="step" id="s3">
+    <div class="heart">♥</div>
+    <div class="big sm" id="readyTitle">Ready?</div>
+    <p id="status">Getting everything ready ...</p>
+    <button class="btn" id="play">Play ♥</button>
+  </div>
+</div>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const audio = $('audio'), lyric = $('lyric'), frame = $('frame'), intro = $('intro');
+const playBtn = $('play'), statusEl = $('status');
+
+let lines = [], audioReady = false, repoImgs = [], userImgs = [];
+const imgs = () => userImgs.length ? userImgs : repoImgs;
+
+function goStep(n) {
+  ['s1','s2','s3'].forEach((id, i) => $(id).classList.toggle('active', i === n - 1));
+}
+$('begin').onclick = () => goStep(2);
+$('next').onclick = () => { goStep(3); ready(); };
+
+/* ---------- auto emoji ---------- */
+const EMOJI_MAP = [
+  [/dua|pray|amen/i,'🤞'],[/khuda|rab|allah|god/i,'🤲'],
+  [/dil|heart|pyar|pyaar|ishq|love|mohabbat/i,'❤️'],[/dost|yaar|friend|bestie|saath/i,'🤝'],
+  [/door|juda|alvida|bye|chhod|chod/i,'🥺'],[/aankh|nazar|eyes|dekh/i,'👀'],
+  [/sawaal|question|kyun|kyu/i,'🤔'],[/jawab|answer/i,'😉'],
+  [/mila|mil |paa|paake|found/i,'🫶'],[/khush|smile|hans|muskaan/i,'😊'],
+  [/ro |roya|aansu|tears|dard|gham|sad/i,'😢'],[/raat|night|chand|moon|taare|star/i,'🌙'],
+  [/khwab|sapna|dream/i,'✨'],[/zindagi|life|jaan/i,'💫'],
+  [/sukoon|chain|peace/i,'😌'],[/asar|magic|jadu/i,'🪄'],
+];
+const DEFAULT_EMOJIS = ['✨','💕','🫶','🥹','😌','💫','🤍','🌸'];
+const HAS_EMOJI = /\p{Extended_Pictographic}/u;
+function withEmoji(text, i) {
+  if (HAS_EMOJI.test(text)) return text;
+  const f = [];
+  for (const [re, em] of EMOJI_MAP) { if (re.test(text) && !f.includes(em)) f.push(em); if (f.length === 2) break; }
+  if (!f.length) f.push(DEFAULT_EMOJIS[i % DEFAULT_EMOJIS.length]);
+  return text + ' ' + f.join('');
+}
+
+/* ---------- LRC ---------- */
+function parseLRC(text) {
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    const txt = raw.replace(/\[[^\]]*\]/g, '').trim();
+    if (!tags.length || !txt) continue;
+    for (const m of tags) out.push({ t: parseInt(m[1]) * 60 + parseFloat(m[2]), text: txt });
+  }
+  out.sort((a, b) => a.t - b.t);
+  out.forEach((l, i) => { l.text = withEmoji(l.text, i); });
+  return out;
+}
+
+/* ---------- pictures: any number, any format ---------- */
+const IMG_RE = /\.(jpe?g|png|webp|gif|avif|jfif|bmp|svg|heic)$/i;
+const EXTS = ['jpg','jpeg','png','webp','gif','avif','jfif','bmp','JPG','JPEG','PNG','WEBP'];
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+const exists = u => new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u; });
+
+async function loadRepoImages() {
+  const h = location.hostname;
+  if (h.endsWith('.github.io')) {
+    const user = h.split('.')[0];
+    let repo = location.pathname.split('/')[1] || '';
+    if (!repo || repo.includes('.')) repo = h;
+    try {
+      const r = await fetch(`https://api.github.com/repos/${user}/${repo}/contents/images`);
+      if (r.ok) {
+        const names = (await r.json()).filter(x => x.type === 'file' && IMG_RE.test(x.name)).map(x => x.name).sort(natural);
+        if (names.length) return names.map(n => 'images/' + encodeURIComponent(n));
+      }
+    } catch (e) {}
+  }
+  const found = [];
+  for (let n = 1; n <= 500; n++) {
+    const res = await Promise.all(EXTS.map(async e => (await exists(`images/${n}.${e}`)) ? `images/${n}.${e}` : null));
+    const ok = res.find(Boolean);
+    if (!ok) break;
+    found.push(ok);
+  }
+  return found;
+}
+function preload() { imgs().forEach(u => { const i = new Image(); i.src = u; }); }
+
+function renderThumbs() {
+  const list = imgs(), box = $('thumbs');
+  box.innerHTML = '';
+  list.slice(0, 10).forEach(u => { const i = document.createElement('img'); i.src = u; i.alt = ''; box.appendChild(i); });
+  if (list.length > 10) { const s = document.createElement('span'); s.textContent = '+' + (list.length - 10); box.appendChild(s); }
+  $('imgInfo').innerHTML = list.length
+    ? `${list.length} picture${list.length > 1 ? 's' : ''} ready ♥<br>You can choose different ones if you like.`
+    : 'Choose the pictures you want to see with the song.<br>Any number, any format.';
+}
+
+let curPic = null;
+function showPic(k) {
+  const list = imgs();
+  if (!list.length) return;
+  $('ph')?.remove();
+  const el = document.createElement('img');
+  el.className = 'pic'; el.src = list[k % list.length]; el.alt = '';
+  frame.appendChild(el);
+  void el.offsetWidth;
+  el.classList.add('show');
+  if (curPic) { const old = curPic; old.classList.remove('show'); setTimeout(() => old.remove(), 1400); }
+  curPic = el;
+}
+
+/* ---------- lyrics: word by word, then disappear ---------- */
+let cur = -1, words = [];
+function startLine(idx) {
+  lyric.className = ''; lyric.innerHTML = ''; words = [];
+  if (idx < 0) return;
+  words = lines[idx].text.split(/\s+/).map(w => {
+    const s = document.createElement('span'); s.className = 'word'; s.textContent = w; lyric.appendChild(s); return s;
+  });
+  showPic(idx);
+}
+function tick() {
+  const now = audio.currentTime;
+  let idx = -1;
+  for (let i = 0; i < lines.length; i++) { if (lines[i].t <= now) idx = i; else break; }
+  if (idx !== cur) { cur = idx; startLine(idx); }
+  if (cur >= 0) {
+    const l = lines[cur];
+    const end = lines[cur + 1] ? lines[cur + 1].t : (audio.duration || l.t + 5);
+    const span = end - l.t;
+    const reveal = Math.max(0.5, Math.min(span * 0.75, 6));
+    const n = Math.ceil(words.length * Math.min(1, (now - l.t) / reveal));
+    for (let i = 0; i < n; i++) words[i].classList.add('on');
+    lyric.classList.toggle('out', now > end - 0.45 && span > 1.2);
+  }
+  if (!audio.ended) requestAnimationFrame(tick);
+}
+
+/* ---------- romantic effects ---------- */
+const fx = $('fx');
+const SYM = ['♥','♥','♥','✦','❀','♡'];
+const COL = ['#ff7aa8','#ffb3cc','#ff4f86','#ffd9e8','#ff9ec1'];
+function spawn() {
+  const s = document.createElement('span'); s.className = 'fl';
+  s.textContent = SYM[Math.floor(Math.random() * SYM.length)];
+  s.style.left = Math.random() * 100 + '%';
+  s.style.fontSize = (10 + Math.random() * 20) + 'px';
+  s.style.color = COL[Math.floor(Math.random() * COL.length)];
+  s.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+  s.style.setProperty('--rot', (Math.random() * 120 - 60) + 'deg');
+  s.style.animationDuration = (7 + Math.random() * 7) + 's';
+  s.addEventListener('animationend', () => s.remove());
+  fx.appendChild(s);
+}
+for (let i = 0; i < 7; i++) {
+  const b = document.createElement('div'); b.className = 'bokeh';
+  const sz = 60 + Math.random() * 120;
+  b.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${-Math.random()*8}s;`;
+  document.body.insertBefore(b, fx);
+}
+setInterval(spawn, 450);
+
+/* ---------- start ---------- */
+function ready() {
+  if (audioReady && lines.length) {
+    statusEl.textContent = `${lines.length} lines of love, ${imgs().length || 'no'} picture${imgs().length === 1 ? '' : 's'}. Shall we begin?`;
+    playBtn.style.display = 'inline-block';
+  } else {
+    statusEl.textContent = 'Getting everything ready ...';
+    playBtn.style.display = 'none';
+  }
+}
+playBtn.onclick = () => {
+  document.body.classList.add('started');
+  intro.style.display = 'none';
+  intro.classList.remove('dim');
+  cur = -1; curPic = null;
+  frame.querySelectorAll('.pic').forEach(e => e.remove());
+  audio.currentTime = 0; audio.play(); requestAnimationFrame(tick);
+};
+audio.addEventListener('ended', () => {
+  lyric.className = ''; lyric.innerHTML = '';
+  $('readyTitle').textContent = 'With all my love ♥';
+  statusEl.textContent = 'Want to see it again?';
+  playBtn.textContent = 'Replay ♥';
+  intro.classList.add('dim'); intro.style.display = 'flex'; goStep(3);
+});
+
+/* auto-load from the project folder */
+loadRepoImages().then(list => { repoImgs = list; preload(); renderThumbs(); ready(); });
+(async () => {
+  try {
+    const r = await fetch('lyrics.lrc'); if (!r.ok) throw 0;
+    lines = parseLRC(await r.text());
+    audio.src = 'song.mp3';
+    audio.addEventListener('loadedmetadata', () => { audioReady = true; ready(); }, { once: true });
+    audio.load();
+  } catch (e) { $('manual').style.display = 'block'; }
+})();
+
+/* manual choosers */
+$('imgs').onchange = e => {
+  userImgs = [...e.target.files].sort((a, b) => natural(a.name, b.name)).map(f => URL.createObjectURL(f));
+  preload(); renderThumbs(); ready();
+};
+$('mp3').onchange = e => {
+  audio.src = URL.createObjectURL(e.target.files[0]);
+  audio.addEventListener('loadedmetadata', () => { audioReady = true; ready(); }, { once: true });
+};
+$('lrc').onchange = async e => { lines = parseLRC(await e.target.files[0].text()); ready(); };
+</script>
+</body>
+</html>
