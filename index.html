@@ -39,22 +39,38 @@
 
   #lyric { width:100%; height:27vh; min-height:140px; display:flex; flex-wrap:wrap; align-content:center;
            justify-content:center; text-align:center; font-family:'Dancing Script','Brush Script MT',cursive;
-           font-size:clamp(30px,8.6vw,48px); line-height:1.25;
-           text-shadow:0 0 18px rgba(255,110,170,.85),0 2px 6px rgba(0,0,0,.35); }
-  .word { display:inline-block; margin:0 .17em; opacity:0; transform:translateY(16px) scale(.9);
-          filter:blur(7px); transition:opacity .8s ease, transform .8s ease, filter .8s ease; }
-  .word.on { opacity:1; transform:none; filter:none; }
-  #lyric.out .word.on { opacity:0; transform:translateY(-14px) scale(1.05); filter:blur(8px);
-                        transition:opacity .45s ease, transform .45s ease, filter .45s ease; }
+           font-size:clamp(38px,11vw,60px); font-weight:700; line-height:1.18; color:#fff4f9;
+           text-shadow:0 0 12px rgba(255,120,175,.9),0 0 30px rgba(255,80,150,.55),0 2px 6px rgba(0,0,0,.35); }
+  .word { display:inline-block; white-space:nowrap; margin:0 .14em; }
+  .ch { display:inline-block; opacity:0; }
+  .ch.on { animation:ink 1s ease forwards; }
+  @keyframes ink {
+    0%   { opacity:0; transform:translateY(14px) scale(.7) rotate(-6deg); filter:blur(7px); text-shadow:0 0 30px #fff; }
+    55%  { opacity:1; filter:blur(0); text-shadow:0 0 26px #fff,0 0 42px #ff7ab0; }
+    100% { opacity:1; transform:none; filter:none; }
+  }
+  #lyric.out { animation:lyOut .5s ease forwards; }
+  @keyframes lyOut { to { opacity:0; transform:translateY(-16px) scale(1.04); filter:blur(8px); } }
 
-  #frame { position:relative; flex:1; width:100%; border-radius:24px; overflow:hidden; margin-bottom:6px;
-           background:linear-gradient(145deg,#5a1f4a,#8a2f66);
-           box-shadow:0 0 0 2px rgba(255,255,255,.18),0 0 38px rgba(255,105,160,.5); }
-  #frame::after { content:''; position:absolute; inset:0; pointer-events:none;
-                  background:linear-gradient(to top,rgba(50,0,35,.38),transparent 40%,rgba(50,0,35,.2)); }
-  .pic { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0;
-         transition:opacity 1.3s ease; animation:kb 9s ease-out forwards; }
-  .pic.show { opacity:1; }
+  #backdrop { position:fixed; inset:0; overflow:hidden; z-index:0; pointer-events:none; }
+  .bd { position:absolute; inset:-60px; background-size:cover; background-position:center;
+        filter:blur(30px) saturate(1.3); opacity:0; transition:opacity 1.6s ease; }
+  .bd.show { opacity:.5; }
+
+  #frame { position:relative; flex:1; width:100%; margin-bottom:6px; }
+  .card { position:absolute; left:50%; top:50%; height:94%; aspect-ratio:4/5; max-width:94%;
+          padding:10px 10px 40px; background:#fff7fa; border-radius:8px;
+          box-shadow:0 18px 44px rgba(20,0,20,.55),0 0 40px rgba(255,120,175,.45);
+          opacity:0; transform:translate(-50%,-44%) scale(.82) rotate(calc(var(--tilt) * 2.5));
+          transition:opacity 1.2s ease, transform 1.4s cubic-bezier(.2,.8,.2,1); }
+  .card.show { opacity:1; transform:translate(-50%,-50%) scale(1) rotate(var(--tilt)); }
+  .card.gone { opacity:0; transform:translate(-50%,-58%) scale(1.06) rotate(calc(var(--tilt) * -2.5));
+               transition:opacity 1s ease, transform 1.2s ease; }
+  .card::after { content:'♥'; position:absolute; bottom:8px; left:0; right:0; text-align:center;
+                 color:#ff6b9d; font-size:20px; }
+  .card .ph { width:100%; height:100%; overflow:hidden; border-radius:4px; }
+  .card img { width:100%; height:100%; object-fit:cover; object-position:50% 28%; display:block;
+              animation:kb 9s ease-out forwards; }
   @keyframes kb { from{transform:scale(1.14);} to{transform:scale(1);} }
   #ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
         font-size:80px; color:rgba(255,255,255,.35); animation:beat 1.6s ease-in-out infinite; }
@@ -94,6 +110,7 @@
 </head>
 <body>
 <div id="bg"></div>
+<div id="backdrop"></div>
 <div id="fx"></div>
 
 <div id="app">
@@ -222,27 +239,41 @@ function renderThumbs() {
     : 'Choose the pictures you want to see with the song.<br>Any number, any format.';
 }
 
-let curPic = null;
+let curPic = null, curBd = null;
 function showPic(k) {
   const list = imgs();
   if (!list.length) return;
   $('ph')?.remove();
-  const el = document.createElement('img');
-  el.className = 'pic'; el.src = list[k % list.length]; el.alt = '';
-  frame.appendChild(el);
-  void el.offsetWidth;
-  el.classList.add('show');
-  if (curPic) { const old = curPic; old.classList.remove('show'); setTimeout(() => old.remove(), 1400); }
-  curPic = el;
+  const src = list[k % list.length];
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.style.setProperty('--tilt', (Math.random() * 8 - 4).toFixed(1) + 'deg');
+  const wrap = document.createElement('div'); wrap.className = 'ph';
+  const im = document.createElement('img'); im.src = src; im.alt = '';
+  wrap.appendChild(im); card.appendChild(wrap); frame.appendChild(card);
+  const bd = document.createElement('div'); bd.className = 'bd';
+  bd.style.backgroundImage = `url("${src}")`; $('backdrop').appendChild(bd);
+  void card.offsetWidth;
+  card.classList.add('show'); bd.classList.add('show');
+  if (curPic) { const o = curPic; o.classList.remove('show'); o.classList.add('gone'); setTimeout(() => o.remove(), 1500); }
+  if (curBd) { const o = curBd; o.classList.remove('show'); setTimeout(() => o.remove(), 1800); }
+  curPic = card; curBd = bd;
 }
 
 /* ---------- lyrics: word by word, then disappear ---------- */
-let cur = -1, words = [];
+let cur = -1, chars = [];
+const seg = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const graphemes = w => seg ? [...seg.segment(w)].map(s => s.segment) : [...w];
 function startLine(idx) {
-  lyric.className = ''; lyric.innerHTML = ''; words = [];
+  lyric.className = ''; lyric.innerHTML = ''; chars = [];
   if (idx < 0) return;
-  words = lines[idx].text.split(/\s+/).map(w => {
-    const s = document.createElement('span'); s.className = 'word'; s.textContent = w; lyric.appendChild(s); return s;
+  lines[idx].text.split(/\s+/).forEach(w => {
+    const ws = document.createElement('span'); ws.className = 'word';
+    graphemes(w).forEach(g => {
+      const c = document.createElement('span'); c.className = 'ch'; c.textContent = g;
+      ws.appendChild(c); chars.push(c);
+    });
+    lyric.appendChild(ws);
   });
   showPic(idx);
 }
@@ -256,8 +287,8 @@ function tick() {
     const end = lines[cur + 1] ? lines[cur + 1].t : (audio.duration || l.t + 5);
     const span = end - l.t;
     const reveal = Math.max(0.5, Math.min(span * 0.75, 6));
-    const n = Math.ceil(words.length * Math.min(1, (now - l.t) / reveal));
-    for (let i = 0; i < n; i++) words[i].classList.add('on');
+    const n = Math.ceil(chars.length * Math.min(1, (now - l.t) / reveal));
+    for (let i = 0; i < n; i++) chars[i].classList.add('on');
     lyric.classList.toggle('out', now > end - 0.45 && span > 1.2);
   }
   if (!audio.ended) requestAnimationFrame(tick);
@@ -301,8 +332,9 @@ playBtn.onclick = () => {
   document.body.classList.add('started');
   intro.style.display = 'none';
   intro.classList.remove('dim');
-  cur = -1; curPic = null;
-  frame.querySelectorAll('.pic').forEach(e => e.remove());
+  cur = -1; curPic = null; curBd = null;
+  frame.querySelectorAll('.card').forEach(e => e.remove());
+  $('backdrop').innerHTML = '';
   audio.currentTime = 0; audio.play(); requestAnimationFrame(tick);
 };
 audio.addEventListener('ended', () => {
